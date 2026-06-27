@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>選手評価ダッシュボード</title>
+
+<style>
+body {
+  margin: 0;
+  font-family: "Segoe UI", "Helvetica Neue", sans-serif;
+  background: radial-gradient(circle at top, #111c33, #070b14);
+  color: white;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 40px;
+}
+
+/* タイトル */
+h2 {
+  font-size: 28px;
+  letter-spacing: 2px;
+  margin-bottom: 20px;
+}
+
+/* 操作エリア */
+select, button {
+  padding: 10px 12px;
+  margin: 5px;
+  border-radius: 10px;
+  border: none;
+  outline: none;
+  font-size: 14px;
+}
+
+select {
+  background: #1b2a44;
+  color: white;
+}
+
+button {
+  background: linear-gradient(135deg, #38bdf8, #2563eb);
+  color: white;
+  font-weight: bold;
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+button:hover {
+  transform: scale(1.05);
+}
+
+/* カード */
+.box {
+  margin-top: 25px;
+  padding: 25px;
+  border-radius: 16px;
+  width: 360px;
+
+  background: rgba(255,255,255,0.05);
+  border: 1px solid rgba(255,255,255,0.1);
+  backdrop-filter: blur(12px);
+
+  box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+  transition: 0.2s;
+}
+
+.box:hover {
+  transform: translateY(-3px);
+}
+
+/* 名前 */
+h3 {
+  margin-top: 0;
+  margin-bottom: 15px;
+  font-size: 20px;
+}
+
+/* ランク */
+.rank {
+  font-weight: bold;
+  font-size: 18px;
+  padding: 2px 6px;
+}
+
+/* 色（コースは触らない） */
+.S { color: gold; }
+.A { color: #ff4d4d; }
+.B { color: #3b82f6; }
+.C { color: yellowgreen; }
+.D { color: gray; }
+
+/* ラベル */
+.label {
+  opacity: 0.8;
+}
+</style>
+
+</head>
+
+<body>
+
+<h2>🏁 BOAT RACE ANALYTICS</h2>
+
+<select id="player"></select>
+
+<select id="course">
+  <option value="1">1コース</option>
+  <option value="2">2コース</option>
+  <option value="3">3コース</option>
+  <option value="4">4コース</option>
+  <option value="5">5コース</option>
+  <option value="6">6コース</option>
+</select>
+
+<button onclick="show()">ANALYZE</button>
+
+<div id="result"></div>
+
+<script>
+const rawData = `
+3415 松井 繁（大阪）,A,A,,S,S,A,B,D,B
+3716 石渡 鉄兵（東京）,A,S,,B,S,S,A,A,A
+3721 守田 俊介（滋賀）,A,D,,S,C,D,D,C,D
+3779 原田 幸哉（長崎）,S,B,,A,D,B,A,C,B
+3783 瓜生 正義（福岡）,B,A,,B,A,S,C,A,C
+3897 白井 英治（山口）,A,S,,S,S,S,A,S,A
+3941 池田 浩二（愛知）,A,S,,S,S,S,B,S,B
+3946 赤岩 善生（愛知）,B,B,,A,B,A,C,D,S
+4013 中島 孝平（福井）,A,A,,S,A,S,C,S,C
+4024 井口 佳典（三重）,A,A,,C,S,S,B,B,C
+4030 森高 一真（香川）,A,A,,A,B,S,B,A,D
+4061 萩原 秀人（福井）,A,A,,A,S,A,A,S,B
+4166 吉田 拡郎（岡山）,A,A,,S,A,A,A,D,A
+4168 石野 貴之（大阪）,A,B,,A,S,S,D,S,D
+4205 山口 剛（広島）,A,S,,S,S,S,A,S,A
+4237 大峯 豊（山口）,C,S,,A,S,A,S,B,D
+4256 渡辺 浩司（福岡）,A,S,,A,S,A,S,A,S
+4262 馬場 貴也（滋賀）,A,S,,A,S,S,S,C,C
+4320 峰 竜太（佐賀）,A,S,,S,S,S,S,S,S
+4324 海野 康志郎（山口）,A,A,,S,A,A,C,S,A
+4337 平本 真之（愛知）,A,A,,S,S,A,A,S,B
+4344 新田 雄史（三重）,A,S,,A,S,A,S,S,B
+4350 篠崎 元志（福岡）,A,S,,S,S,S,A,A,B
+4362 土屋 智則（群馬）,A,A,,C,S,B,B,B,C
+4371 西山 貴浩（福岡）,A,S,,S,S,S,B,A,B
+4418 茅原 悠紀（岡山）,A,S,,S,S,S,A,S,A
+4444 桐生 順平（埼玉）,A,A,,A,S,B,A,S,C
+4445 宮地 元輝（佐賀）,S,A,,S,A,S,B,B,D
+4459 片岡 雅裕（香川）,A,B,,B,B,B,B,D,C
+4494 河合 佑樹（静岡）,A,A,,C,S,S,D,S,C
+4500 山田 康二（佐賀）,A,S,,S,S,S,S,S,B
+4502 遠藤 エミ（滋賀）,A,S,,A,S,A,S,S,D
+4503 上野 真之介（佐賀）,A,S,,S,A,S,S,S,B
+4504 前田 将太（福岡）,A,B,,B,A,A,C,S,D
+4524 深谷 知博（静岡）,A,A,,S,S,B,B,B,B
+4537 渡邉 和将（岡山）,A,A,,S,A,S,B,B,B
+4547 中田 竜太（埼玉）,B,A,,B,A,B,S,S,B
+4566 塩田 北斗（福岡）,A,B,,B,A,A,C,B,C
+4571 菅 章哉（徳島）,B,S,,B,S,B,S,S,C
+4573 佐藤 翼（埼玉）,A,A,,S,B,A,S,A,B
+4586 磯部 誠（愛知）,A,A,,S,C,S,S,S,B
+4682 大上 卓人（広島）,A,S,,S,S,S,A,A,S
+4686 丸野 一樹（滋賀）,A,A,,S,A,A,B,S,C
+4719 上條 暢嵩（大阪）,A,S,,S,S,A,S,A,D
+4760 山崎 郡（大阪）,A,A,,A,B,S,A,S,C
+4847 佐藤 隆太郎（東京）,A,S,,C,S,S,B,S,B
+4848 仲谷 颯仁（福岡）,B,A,,S,B,S,B,S,D
+4851 関 浩哉（群馬）,A,A,,S,B,S,B,S,S
+4914 吉田 裕平（愛知）,S,A,,S,A,S,B,S,S
+4932 新開 航（福岡）,B,S,,S,S,S,B,S,B
+5121 定松 勇樹（佐賀）,A,S,,S,S,S,B,S,B
+`;
+
+let data = {};
+
+function parse() {
+  const rows = rawData.trim().split("\n");
+
+  rows.forEach(r => {
+    const c = r.split(",");
+    const name = c[0];
+
+    data[name] = {
+      start: c[1],
+      attack: c[2],
+      course: {
+        1: c[4],
+        2: c[5],
+        3: c[6],
+        4: c[7],
+        5: c[8],
+        6: c[9],
+      }
+    };
+
+    const opt = document.createElement("option");
+    opt.value = name;
+    opt.textContent = name;
+    document.getElementById("player").appendChild(opt);
+  });
+}
+
+function rankHTML(v) {
+  return `<span class="rank ${v}">${v}</span>`;
+}
+
+function show() {
+  const p = document.getElementById("player").value;
+  const c = document.getElementById("course").value;
+
+  const d = data[p];
+
+  document.getElementById("result").innerHTML = `
+    <div class="box">
+      <h3>${p}</h3>
+      <div><span class="label">スタート力：</span>${rankHTML(d.start)}</div>
+      <div><span class="label">攻撃力：</span>${rankHTML(d.attack)}</div>
+      <div><span class="label">${c}コース適正：</span>${rankHTML(d.course[c])}</div>
+    </div>
+  `;
+}
+
+parse();
+</script>
+
+</body>
+</html>
